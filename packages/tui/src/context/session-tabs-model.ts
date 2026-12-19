@@ -33,6 +33,8 @@ export function sessionTabComplete(unread: SessionTabUnread | undefined, busy: b
 export const SESSION_TAB_WIDTH = 22
 export const SESSION_TAB_MAX_WIDTH = 32
 export const SESSION_TAB_MIN_WIDTH = 8
+// Below this width a tab title is squeezed to a couple of letters; wrapping to a second row reads better.
+export const SESSION_TAB_WRAP_WIDTH = 13
 // Overflow markers reserve one gap cell beside the arrow and count, e.g. "‹12 " and " 12›".
 export const sessionTabOverflowWidth = (count: number) => String(count).length + 2
 
@@ -174,6 +176,58 @@ export function seedSessionTabMotion(
     activities: positions.map(
       (position, index) => (position === -1 ? next.activities[index] : current.activities[position]) ?? 0,
     ),
+  }
+}
+
+// Wraps the horizontal strip into up to `maxRows` rows when every tab no longer fits
+// readably in one row. Rows are added only as needed to keep tabs readable, up to the
+// configured maximum; widths are split evenly per row (capped at SESSION_TAB_MAX_WIDTH).
+// A single row keeps the existing adaptive layout. Returns undefined when one row already
+// fits or when even `maxRows` rows cannot hold every tab, so the caller falls back to
+// the overflow window.
+export function wrappedSessionTabLayout(
+  tabs: readonly SessionTab[],
+  available: number,
+  maxRows = 2,
+): {
+  tabs: SessionTab[]
+  widths: number[]
+  before: number
+  after: number
+  start: number
+  total: number
+  rows: number
+} | undefined {
+  if (tabs.length <= 1 || maxRows < 2) return undefined
+  const perRow = Math.floor(available / SESSION_TAB_MIN_WIDTH)
+  if (perRow < 1) return undefined
+  // All tabs stay readable in one row: leave it to the adaptive layout.
+  const readablePerRow = Math.max(1, Math.floor(available / SESSION_TAB_WRAP_WIDTH))
+  if (tabs.length <= readablePerRow) return undefined
+  if (tabs.length > perRow * maxRows) return undefined
+  // Use only as many rows as needed for readable tabs, capped by the configured maximum.
+  const rows = Math.min(maxRows, Math.ceil(tabs.length / readablePerRow))
+  const base = Math.floor(tabs.length / rows)
+  const extra = tabs.length % rows
+  const counts = Array.from({ length: rows }, (_, index) => base + (index < extra ? 1 : 0))
+  const widths: number[] = []
+  let cursor = 0
+  for (const count of counts) {
+    const share = Math.min(SESSION_TAB_MAX_WIDTH, Math.floor(available / count))
+    const remainder = Math.max(0, available - share * count)
+    for (let index = 0; index < count; index++) {
+      widths.push(share + (share < SESSION_TAB_MAX_WIDTH && index < remainder ? 1 : 0))
+    }
+    cursor += count
+  }
+  return {
+    tabs: tabs.slice(0, cursor),
+    widths,
+    before: 0,
+    after: 0,
+    start: 0,
+    total: widths.reduce((sum, width) => sum + width, 0),
+    rows,
   }
 }
 

@@ -127,7 +127,7 @@ test("keeps consecutive close controls fixed across overflow window changes", as
   const app = await testRender(
     () => (
       <TestTuiContexts>
-        <ConfigProvider config={createTuiResolvedConfig({ tabs: { mode: "on" } })}>
+        <ConfigProvider config={createTuiResolvedConfig({ tabs: { mode: "on", rows: 1 } })}>
           <ThemeProvider mode="dark" source={emptyThemeSource}>
             <SessionTabs controller={controller} animations={false} />
           </ThemeProvider>

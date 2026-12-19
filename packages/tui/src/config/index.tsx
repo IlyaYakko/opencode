@@ -206,6 +206,10 @@ export const Info = Schema.Struct({
       indicators: Schema.optional(Schema.Literals(["status", "numbers"])).annotate({
         description: "Show status icons or always show tab numbers",
       }),
+      rows: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }))).annotate({
+        description:
+          "Maximum rows the horizontal tab strip wraps into when titles do not fit; 1 disables wrapping",
+      }),
     }),
   ).annotate({ description: "Tab strip settings" }),
   mini: Schema.optional(
@@ -289,6 +293,7 @@ export type Resolved = Omit<Info, "attention" | "cursor" | "keybinds" | "leader"
     scope: "global" | "cwd"
     layout: "horizontal" | "vertical"
     indicators: "status" | "numbers"
+    rows: number
   }
 }
 
@@ -342,6 +347,7 @@ export function resolve(
       scope: input.tabs?.scope ?? "cwd",
       layout: input.tabs?.layout ?? "horizontal",
       indicators: input.tabs?.indicators ?? "status",
+      rows: input.tabs?.rows ?? 2,
     },
   }
 }

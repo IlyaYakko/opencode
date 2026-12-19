@@ -202,6 +202,16 @@ export const settings: Setting[] = [
     keywords: ["tab numbers", "number mode", "status icons"],
   },
   {
+    title: "Max rows",
+    category: "Tabs",
+    path: ["tabs", "rows"],
+    description: "Max rows tabs wrap into when they do not fit (1 = single row)",
+    default: 2,
+    values: [1, 2, 3, 4, 5],
+    labels: ["1 row", "2 rows (default)", "3 rows", "4 rows", "5 rows"],
+    keywords: ["wrap tabs", "narrow terminal", "tab rows"],
+  },
+  {
     title: "Layout",
     category: "Diffs",
     path: ["diffs", "view"],

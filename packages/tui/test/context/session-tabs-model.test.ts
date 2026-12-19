@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   adaptiveSessionTabLayout,
+  wrappedSessionTabLayout,
   closeSessionTab,
   cycleSessionTab,
   moveSessionTab,
@@ -324,6 +325,66 @@ describe("session tabs", () => {
 
     expect(before.widths).toEqual([19, 19, 24, 19, 19])
     expect(after.widths).toEqual([19, 19, 19, 24, 19])
+  })
+
+  test("wraps tabs into two rows when one row cannot hold them", () => {
+    const tabs = ["a", "b", "c", "d", "e", "f", "g"].map((sessionID) => ({ sessionID }))
+    const layout = wrappedSessionTabLayout(tabs, 37)
+
+    expect(layout).toBeDefined()
+    expect(layout).toMatchObject({ before: 0, after: 0, start: 0, rows: 2 })
+    expect(layout!.tabs).toEqual(tabs)
+    expect(layout!.widths).toEqual([10, 9, 9, 9, 13, 12, 12])
+    // The first row leaves room for the add button, and the second row plus it stays inside the strip.
+    expect(layout!.widths.slice(0, 4).reduce((sum, width) => sum + width, 0)).toBe(37)
+    expect(layout!.widths.slice(4).reduce((sum, width) => sum + width, 0)).toBe(37)
+  })
+
+  test("wraps when one row would squeeze titles even though the tabs technically fit", () => {
+    const tabs = ["a", "b", "c", "d", "e", "f", "g"].map((sessionID) => ({ sessionID }))
+    const layout = wrappedSessionTabLayout(tabs, 57)
+
+    expect(layout).toMatchObject({ rows: 2, total: 114 })
+    expect(layout!.widths).toEqual([15, 14, 14, 14, 19, 19, 19])
+  })
+
+  test("keeps one row when every tab is readable in it", () => {
+    const tabs = ["a", "b", "c"].map((sessionID) => ({ sessionID }))
+
+    expect(wrappedSessionTabLayout(tabs, 45)).toBeUndefined()
+  })
+
+  test("falls back to overflow when the configured rows cannot hold every tab", () => {
+    const tabs = Array.from({ length: 12 }, (_, index) => ({ sessionID: String(index) }))
+
+    expect(wrappedSessionTabLayout(tabs, 37)).toBeUndefined()
+  })
+
+  test("adds rows only as needed up to the configured maximum", () => {
+    const tabs = ["a", "b", "c", "d", "e", "f", "g"].map((sessionID) => ({ sessionID }))
+    const two = wrappedSessionTabLayout(tabs, 37, 2)
+    const four = wrappedSessionTabLayout(tabs, 37, 5)
+
+    expect(two).toMatchObject({ rows: 2 })
+    expect(two!.widths).toEqual([10, 9, 9, 9, 13, 12, 12])
+    expect(four).toMatchObject({ rows: 4 })
+    // 7 tabs across 4 rows: 2+2+2+1, each row split across the strip budget.
+    expect(four!.widths).toEqual([19, 18, 19, 18, 19, 18, 32])
+  })
+
+  test("uses up to five rows when many tabs need them", () => {
+    const tabs = Array.from({ length: 20 }, (_, index) => ({ sessionID: String(index) }))
+    const layout = wrappedSessionTabLayout(tabs, 37, 5)
+
+    expect(layout).toMatchObject({ rows: 5, total: 185 })
+    expect(layout!.widths).toHaveLength(20)
+    expect(Math.max(...layout!.widths)).toBeLessThanOrEqual(10)
+  })
+
+  test("disables wrapping when rows is one", () => {
+    const tabs = ["a", "b", "c", "d", "e", "f", "g"].map((sessionID) => ({ sessionID }))
+
+    expect(wrappedSessionTabLayout(tabs, 37, 1)).toBeUndefined()
   })
 
   test("moves the window only after selection crosses its edge", () => {

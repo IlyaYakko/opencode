@@ -29,6 +29,7 @@ import { useClipboard } from "../context/clipboard"
 import { useTheme } from "../context/theme"
 import {
   adaptiveSessionTabLayout,
+  wrappedSessionTabLayout,
   moveSessionTab,
   NEW_SESSION_TAB_TITLE,
   sessionTabComplete,
@@ -1340,16 +1341,19 @@ function HorizontalSessionTabs(props: {
     const hold = closeHold()
     return hold ? heldSessionTabLayout(hold, items()) : undefined
   })
-  const layout = createMemo(
-    (previous: ReturnType<typeof adaptiveSessionTabLayout> | undefined) =>
-      heldLayout() ??
-      adaptiveSessionTabLayout(
-        items(),
-        activeID(),
-        dimensions().width - (showPlus() ? ADD_TAB_WIDTH : 0),
-        previous?.start,
-      ),
-  )
+  const layout = createMemo((previous: ReturnType<typeof adaptiveSessionTabLayout> | undefined) => {
+    const hold = heldLayout()
+    if (hold) return hold
+    const available = dimensions().width - (showPlus() ? ADD_TAB_WIDTH : 0)
+    const maxRows = config.tabs.rows
+    const wrapped = maxRows > 1 ? wrappedSessionTabLayout(items(), available, maxRows) : undefined
+    if (wrapped) return wrapped
+    return adaptiveSessionTabLayout(items(), activeID(), available, previous?.start)
+  })
+  const rowCount = (): number => {
+    const current = layout() as { rows?: number }
+    return typeof current.rows === "number" ? current.rows : 1
+  }
   createEffect(() => {
     if (closeHold() && !heldLayout()) clearCloseHold()
   })
@@ -1505,6 +1509,7 @@ function HorizontalSessionTabs(props: {
   const drag = (event: MouseEvent) => {
     const source = dragging()
     if (!source || source === NEW_SESSION_TAB.sessionID) return
+    if (rowCount() > 1) return
     didDrag = true
     const slot = slotAt(event.x)
     const target = slot === undefined ? undefined : Math.min(slot, tabs.tabs().length - 1)
@@ -1517,10 +1522,13 @@ function HorizontalSessionTabs(props: {
   return (
     <box
       ref={(element) => (strip = element)}
-      height={1}
+      width="100%"
+      height={rowCount()}
       flexShrink={0}
       position="relative"
       flexDirection="row"
+      flexWrap={rowCount() > 1 ? "wrap" : undefined}
+      alignItems="flex-start"
       zIndex={1}
       onMouseOut={(event) => {
         marquee.leaveHovered()
@@ -1635,6 +1643,8 @@ function HorizontalSessionTabs(props: {
           return (
             <box
               width={width()}
+              height={1}
+              flexShrink={0}
               position="relative"
               flexDirection="row"
               backgroundColor={background()}
@@ -1738,7 +1748,7 @@ function HorizontalSessionTabs(props: {
                     // land here first, and must select the tab instead of closing it invisibly.
                     if (hovered() !== tab.sessionID) return
                     event.stopPropagation()
-                    holdCloseCell(tab.sessionID, event.x)
+                    if (rowCount() === 1) holdCloseCell(tab.sessionID, event.x)
                     tabs.close(tab === NEW_SESSION_TAB ? undefined : tab.sessionID)
                   }}
                 >
